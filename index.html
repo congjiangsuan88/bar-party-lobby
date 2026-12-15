@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>魔殿酒局大厅 V4.0 · 跨手机扫码联机版（WebRTC/Broadcast + 音效 + 大话骰 + 梦幻扎金花）</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0f0a14;
+      --card: #1b1324;
+      --card-light: #281c36;
+      --accent: #ff3b7f;
+      --accent-glow: rgba(255, 59, 127, 0.35);
+      --gold: #f6c453;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --red: #f87171;
+      --text: #f5effa;
+      --muted: #9e8fb2;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #2c1438 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+    }
+    .app {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 30px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 14px;
+    }
+    .brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+    .badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 59, 127, 0.18);
+      color: var(--accent);
+      border: 1px solid rgba(255, 59, 127, 0.4);
+    }
+    .net-pill {
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .net-pill.connected {
+      background: rgba(52, 211, 153, 0.18);
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+    .icon-btn {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 9px;
+      border-radius: 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+    .panel-title {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hidden { display: none !important; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+    .chip-btn {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+      transition: 0.15s;
+    }
+    .chip-btn.active {
+      border-color: var(--accent);
+      background: rgba(255, 59, 127, 0.16);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .chip-btn small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; line-height: 1.35; }
+
+    .unit-box {
+      background: rgba(0,0,0,0.28);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 11px;
+      color: var(--gold);
+      line-height: 1.6;
+      margin: 10px 0;
+      border: 1px dashed rgba(246, 196, 83, 0.35);
+    }
+    .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+    select, input, textarea {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      width: 100%;
+    }
+    .btn {
+      width: 100%;
+      padding: 11px 10px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff3b7f, #c026d3);
+      color: #fff;
+      box-shadow: 0 6px 18px var(--accent-glow);
+    }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #111; }
+    .btn-cyan { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; }
+    .btn-green { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-secondary { background: var(--card-light); color: var(--text); border: 1px solid var(--border); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* QR & P2P Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      display: flex; justify-content: center; align-items: center; z-index: 999; padding: 14px; overflow-y: auto;
+    }
+    .modal-card {
+      background: var(--card); border: 1px solid var(--accent); border-radius: 18px;
+      padding: 16px; width: 100%; max-width: 400px; text-align: left; max-height: 90vh; overflow-y: auto;
+    }
+
+    /* Ledger */
+    .ledger-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .player-card {
+      background: var(--card-light);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .p-name { font-size: 12px; font-weight: 700; display: flex; justify-content: space-between; }
+    .p-stat { font-size: 18px; font-weight: 800; margin: 3px 0; color: var(--accent); }
+    .p-unit { font-size: 11px; color: var(--muted); }
+    .bar-bg { height: 6px; background: rgba(0,0,0,0.4); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--gold), var(--accent)); transition: width 0.3s; }
+
+    /* Poker Cards */
+    .poker-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+    .p-card {
+      width: 50px; height: 70px; background: #fff; color: #1a1a1a;
+      border-radius: 8px; display: flex; flex-direction: column; justify-content: space-between;
+      padding: 4px 5px; font-weight: 800; font-size: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      cursor: pointer; transition: 0.15s; user-select: none;
+    }
+    .p-card.selected { transform: translateY(-6px); border: 2px solid var(--gold); box-shadow: 0 0 12px var(--gold); }
+    .p-card.red { color: #dc2626; }
+    .p-card.back {
+      background: repeating-linear-gradient(45deg, #3b1d5e, #3b1d5e 6px, #24103b 6px, #24103b 12px);
+      border: 2px solid rgba(255,255,255,0.25); color: transparent;
+    }
+    .p-card-center { font-size: 18px; text-align: center; line-height: 1; }
+    .rank-tag {
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: rgba(246, 196, 83, 0.18); color: var(--gold); border: 1px solid rgba(246, 196, 83, 0.45);
+    }
+
+    /* Dice UI */
+    .dice-cup-box {
+      background: radial-gradient(circle, #332047 0%, #181022 100%);
+      border: 2px solid rgba(246, 196, 83, 0.4);
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+      margin: 8px 0;
+    }
+    .dice-row { display: flex; justify-content: center; gap: 10px; margin: 10px 0; }
+    .die {
+      width: 44px; height: 44px; background: #fff; color: #111; border-radius: 10px;
+      font-size: 24px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    }
+    .die.red-die { color: #dc2626; }
+    .die.shake { animation: shakeAnim 0.4s ease; }
+    @keyframes shakeAnim {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-14deg) scale(1.08); }
+      50% { transform: rotate(14deg) scale(1.08); }
+      75% { transform: rotate(-8deg); }
+    }
+    .roll-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .roll-ok { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.4); }
+    .roll-warn { background: rgba(248, 113, 113, 0.2); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.5); animation: pulseWarn 1.2s infinite; }
+    @keyframes pulseWarn { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
+
+    .bid-pill {
+      padding: 7px 4px; text-align: center; border-radius: 8px; font-size: 12px; font-weight: 700;
+      background: var(--card-light); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+    }
+    .bid-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Demon Cups */
+    .cups-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+    .cup {
+      background: linear-gradient(180deg, #2d1f3d, #191122); border: 2px solid var(--border);
+      border-radius: 16px; padding: 12px 6px; text-align: center; cursor: pointer; min-height: 112px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px;
+    }
+    .cup.disabled { opacity: 0.4; pointer-events: none; }
+    .cup.hidden-cup { background: repeating-linear-gradient(45deg, #23182e, #23182e 10px, #1b1224 10px, #1b1224 20px); border-color: rgba(168,85,247,0.45); }
+    .cup.peeked { border-color: var(--cyan); }
+
+    .log-box {
+      background: rgba(0,0,0,0.35); border-radius: 12px; padding: 10px;
+      max-height: 140px; overflow-y: auto; font-size: 12px; line-height: 1.55; color: #d8cbe8;
+    }
+    .log-item { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 3px; }
+    .disclaimer { font-size: 11px; color: var(--muted); text-align: center; opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">
+        🍸 魔殿酒局大厅
+        <span class="badge" id="envBadge">V4.0 联机版</span>
+        <span class="net-pill" id="netStatusPill">📡 单机/待联机</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="icon-btn" id="soundToggleBtn" onclick="toggleSound()">🔊 音效</button>
+        <button class="icon-btn" style="color:var(--gold);border-color:var(--gold);" onclick="openQRModal()">📲 扫码联机</button>
+      </div>
+    </div>
+
+    <!-- ==================== 跨手机 WebRTC 直连 + 二维码弹窗 ==================== -->
+    <div id="qrModal" class="modal-backdrop hidden" onclick="closeQRModal(event)">
+      <div class="modal-card" onclick="event.stopPropagation()">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-weight:800;font-size:15px;">📲 跨手机扫码联机中心</div>
+          <button class="icon-btn" onclick="closeQRModal()">✕</button>
+        </div>
+
+        <!-- 房间二维码与链接 -->
+        <div style="background:rgba(0,0,0,0.3);border-radius:12px;padding:10px;text-align:center;margin-bottom:10px;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">房间号：<strong style="color:var(--gold)" id="modalRoomCode">#8888</strong> ｜ <span id="onlinePeersText" style="color:var(--green)">当前已连：0 台远端手机</span></div>
+          <div style="background:#fff;padding:8px;border-radius:10px;display:inline-block;margin-bottom:8px;">
+            <img id="qrImg" src="" alt="房间二维码" style="width:148px;height:148px;display:block;" />
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <input type="text" id="shareUrlInput" readonly style="font-size:11px;" />
+            <button class="btn btn-primary" style="width:auto;padding:8px 10px;white-space:nowrap;" onclick="copyShareLink()">复制链接</button>
+          </div>
+        </div>
+
+        <!-- 零服务器 WebRTC 跨手机信令配对区（支持微信/TG/任意手机浏览器互连） -->
+        <div style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:10px;margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:800;color:var(--cyan);margin-bottom:4px;">🌐 跨手机直连配对（无需后端服务器）</div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.45;margin-bottom:8px;">
+            1. 房主点【生成邀请码】发给微信/TG好友；<br/>
+            2. 好友粘贴邀请码并点【生成应答码】发回房主；<br/>
+            3. 房主粘贴应答码点【建立直连】，两台手机即刻实时联机！
+          </div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            <button class="btn btn-cyan" style="padding:8px;font-size:11px;" onclick="createWebRTCOffer()">① 房主生成邀请码</button>
+            <button class="btn btn-gold" style="padding:8px;font-size:11px;" onclick="answerWebRTCOffer()">② 好友生成应答码</button>
+          </div>
+          <textarea id="sdpBox" rows="3" placeholder="在这里粘贴对方的邀请码或应答码..." style="margin-bottom:6px;font-size:10px;"></textarea>
+          <div class="grid-2">
+            <button class="btn btn-secondary" style="padding:7px;font-size:11px;" onclick="copySDPBox()">📋 复制配对码</button>
+            <button class="btn btn-green" style="padding:7px;font-size:11px;" onclick="acceptWebRTCAnswer()">③ 房主确认直连</button>
+          </div>
+        </div>
+
+        <button class="btn btn-secondary" onclick="closeQRModal()">完成并回到酒局</button>
+      </div>
+    </div>
+
+    <!-- ==================== 1. 大厅选游与建房 ==================== -->
+    <div id="lobbyView" class="panel">
+      <div class="panel-title"><span>第一步：选择大厅游戏（5款聚会核心玩法）</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;" id="gameSelectGrid">
+        <button class="chip-btn active" data-game="dice">
+          🎲 酒吧防作弊大话骰（静音喊数 + 摇骰次数监控）
+          <small>摇一摇/点击重摇 → 双方独立记录摇骰次数防偷改 → 静音点选“几个几”破语言/吵闹障碍</small>
+        </button>
+        <button class="chip-btn" data-game="zhajinhua">
+          🃏 梦幻扎金花（花酒/买牌换底牌 + 买第4张牌）
+          <small>3张手牌暗拼 → 消耗1杯(10口)换1张牌或购买第4张择优 → 闷牌/看牌/比牌翻倍</small>
+        </button>
+        <button class="chip-btn" data-game="demon">
+          😈 恶魔调酒博弈（酒诡策略版）
+          <small>明牌观察 → 洗牌盲盒 → 醉意解锁酒诡卡 → 同类倍率算计强灌</small>
+        </button>
+        <button class="chip-btn" data-game="niuniu">
+          🐂 疯狂酒桌牛牛（斗牛倍率暴击）
+          <small>抢庄押注 → 5张牌自动算牛 → 牛牛×3 / 炸弹五小牛×5 暴击结算</small>
+        </button>
+        <button class="chip-btn" data-game="texas">
+          ♠️ 极速酒局德州（短局心理博弈）
+          <small>2张底牌+公共牌 → 跟注/加码/梭哈All-in → 诈唬与弃牌止损</small>
+        </button>
+      </div>
+
+      <div class="panel-title"><span>第二步：选择惩罚/筹码载体</span></div>
+      <div class="grid-2" id="modeGrid" style="margin-bottom:10px;">
+        <button class="chip-btn active" data-mode="真喝酒模式">🍺 真喝酒模式<small>按实际口/杯/瓶结算</small></button>
+        <button class="chip-btn" data-mode="气泡水/饮料模式">🥤 饮料/气泡水<small>开车/养生局零压力</small></button>
+        <button class="chip-btn" data-mode="真心话/大冒险">🎭 真心话/任务<small>累计满1杯触发整活</small></button>
+        <button class="chip-btn" data-mode="纯积分筹码">🪙 纯积分比拼<small>不喝酒也能体验算计</small></button>
+      </div>
+
+      <div class="unit-box">
+        <strong>📐 实时酒量换算标准（自动进位）：</strong><br/>
+        1 口（基准） ｜ 1 杯 = 10 口 ｜ 1 瓶 = 5 杯（50 口）<br/>
+        1 打 = 6 瓶（300 口） ｜ 1 箱 = 24 瓶（1,200 口）
+      </div>
+
+      <div class="panel-title"><span>第三步：设置本场酒量上限（喝爆出局红线）</span></div>
+      <div class="row">
+        <select id="limitSelect">
+          <option value="20">轻松局：2 杯（20 口）</option>
+          <option value="30" selected>标准局：3 杯（30 口）</option>
+          <option value="50">硬核局：1 瓶 = 5 杯（50 口）</option>
+          <option value="100">深渊局：2 瓶 = 10 杯（100 口）</option>
+        </select>
+      </div>
+
+      <button class="btn btn-primary" onclick="enterGame()">🚀 创建房间并进入游戏</button>
+    </div>
+
+    <!-- ==================== 2. 公共顶部计分板 ==================== -->
+    <div id="arenaWrapper" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="ledger-bar">
+        <div class="player-card" id="youCard">
+          <div class="p-name"><span id="playerName">你 (玩家)</span><span id="youStatus">清醒</span></div>
+          <div class="p-stat" id="youDrunkText">0 / 30 口</div>
+          <div class="p-unit" id="youUnitText">折合：0 口</div>
+          <div class="bar-bg"><div class="bar-fill" id="youBar" style="width:0%"></div></div>
+        </div>
+        <div class="player-card" id="aiCard">
+          <div class="p-name"><span>😈 对手 / 梵·醺儿</span><span id="aiStatus">微醺</span></div>
+          <div class="p-stat" id="aiDrunkText">0 / 30 口</div>
+          <div class="p-unit" id="aiUnitText">折合：0 口</div>
+          <div class="bar-bg"><div class="bar-fill" id="aiBar" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- ==================== 游戏 1：酒吧防作弊大话骰 ==================== -->
+      <div id="diceArena" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="panel">
+          <div class="panel-title">
+            <span>🎲 酒吧防作弊大话骰 · 第 <strong id="diceRoundNum">1</strong> 局</span>
+            <label style="font-size:11px;color:var(--gold);display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="diceOneWildCheck" checked style="width:auto;" /> 1点当斋前通用(飞)
+            </label>
+          </div>
+
+          <!-- 防作弊摇骰次数监控条（每局单独清零计数） -->
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div style="background:rgba(0,0,0,0.28);padding:8px;border-radius:10px;text-align:center;">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🙋 本局你摇骰次数</div>
+              <span class="roll-badge roll-ok" id="youRollBadge">已摇 1 次 (正常)</span>
+            </div>
+            <div style="background:rgba(0,0,0,0.28);padding:8px;border-radius:10px;text-align:center;">
+              <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">😈 本局对手摇骰次数</div>
+              <span class="roll-badge roll-ok" id="aiRollBadge">已摇 1 次 (正常)</span>
+            </div>
+          </div>
+
+          <!-- 你的骰盅 -->
+          <div class="dice-cup-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+              <span style="color:var(--cyan);">你的骰盅（5颗）</span>
+              <button class="icon-btn" onclick="toggleDicePeek()" id="dicePeekBtn">👁️ 掀开/盖住</button>
+            </div>
+            <div class="dice-row" id="youDiceRow"></div>
+            <div style="display:flex;gap:8px;justify-content:center;margin-top:6px;">
+              <button class="btn btn-secondary" style="padding:7px 10px;font-size:12px;" onclick="rollMyDice(true)">🎲 摇骰子（晃手机也可触发）</button>
+              <button class="btn btn-secondary" style="padding:7px 10px;font-size:12px;color:var(--red);" onclick="simulateOpponentReroll()">🕵️ 模拟对手偷重摇</button>
+            </div>
+          </div>
+
+          <!-- 对手当前喊数面板（适合吵闹环境/跨语言无障碍交流） -->
+          <div style="background:rgba(255,59,127,0.12);border:1px solid rgba(255,59,127,0.35);border-radius:12px;padding:10px;text-align:center;margin-bottom:10px;">
+            <div style="font-size:11px;color:var(--muted);">当前桌面最新喊数（无声大字牌）：</div>
+            <div style="font-size:22px;font-weight:900;color:var(--gold);margin:3px 0;" id="currentBidBanner">等待开叫 · 请选“几个几”</div>
+            <div style="font-size:11px;color:var(--cyan);" id="bidStatusSub">1点未叫过（当前处于“飞/万能”状态）</div>
+          </div>
+
+          <!-- 静音可视化喊数器：几个 + 几 -->
+          <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">1. 点选数量（几个）：</div>
+          <div class="grid-6" id="bidCountGrid" style="margin-bottom:8px;"></div>
+
+          <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">2. 点选点数（几）：</div>
+          <div class="grid-6" id="bidFaceGrid" style="margin-bottom:10px;"></div>
+
+          <div class="grid-2">
+            <button class="btn btn-primary" id="submitBidBtn" onclick="submitMyBid()">📢 确认喊出（静音同步）</button>
+            <button class="btn btn-gold" id="callLiarBtn" onclick="challengeDiceBid()" disabled>⚡ 开盅抓谎！（劈他）</button>
+          </div>
+
+          <!-- 摊牌结果区 -->
+          <div id="diceShowdownBox" class="hidden" style="margin-top:10px;background:rgba(0,0,0,0.35);padding:10px;border-radius:12px;text-align:center;">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">😈 对手底骰揭晓：</div>
+            <div class="dice-row" id="aiDiceRow"></div>
+            <div id="diceResultText" style="font-size:13px;font-weight:800;color:var(--gold);margin:6px 0;"></div>
+            <button class="btn btn-primary" onclick="startDiceRound(true)">开启下一局（摇骰次数清零）</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 游戏 2：梦幻扎金花 ==================== -->
+      <div id="zhajinhuaArena" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="panel">
+          <div class="panel-title">
+            <span>🃏 梦幻扎金花 · 换牌/买牌博弈</span>
+            <span style="color:var(--gold)" id="zjhPotLabel">底池：4 口</span>
+          </div>
+
+          <div style="text-align:center;margin-bottom:8px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">😈 对手手牌：<span class="rank-tag" id="zjhAiRankText">暗牌闷打中</span></div>
+            <div class="poker-row" id="zjhAiCards"></div>
+          </div>
+
+          <div style="border-top:1px dashed var(--border);margin:8px 0;"></div>
+
+          <div style="text-align:center;margin-bottom:8px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">
+              🙋 你的手牌：<span class="rank-tag" id="zjhYouRankText">未看牌（闷牌跟注减半）</span>
+            </div>
+            <div class="poker-row" id="zjhYouCards"></div>
+            <div style="font-size:11px;color:var(--cyan);" id="zjhSelectHint">💡 看牌后点击某张手牌选中，可花费 1 杯(10口) 换掉它！</div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:8px;">
+            <button class="btn btn-cyan" id="zjhSwapBtn" onclick="zjhSwapSelectedCard()">🔄 1杯(10口)换选中牌</button>
+            <button class="btn btn-gold" id="zjhBuy4thBtn" onclick="zjhBuyFourthCard()">✨ 1杯(10口)买第4张牌</button>
+          </div>
+
+          <div class="grid-3" id="zjhMainActions">
+            <button class="btn btn-secondary" id="zjhLookBtn" onclick="zjhLookCards()">👁️ 看牌</button>
+            <button class="btn btn-secondary" onclick="zjhCallRaise(2)">➕ 跟注 (+2口)</button>
+            <button class="btn btn-primary" onclick="zjhShowdown()">⚔️ 开牌比大小</button>
+          </div>
+          <div id="zjhNextRow" class="hidden" style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="initZjhHand()">下一局梦幻扎金花</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 游戏 3：恶魔调酒博弈 ==================== -->
+      <div id="demonArena" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="panel">
+          <div class="panel-title">
+            <span id="demonRoundLabel">第 1 轮 · 观察酒池阶段</span>
+            <span style="color:var(--gold)" id="comboInfo">同类 ×1.0</span>
+          </div>
+          <div class="cups-grid" id="cupsGrid"></div>
+          <div class="row" id="previewActions">
+            <button class="btn btn-secondary" id="rerollBtn" onclick="demonReroll()">🎲 免费刷新酒池 (剩1次)</button>
+            <button class="btn btn-primary" onclick="demonShuffle()">🔒 确认组合并洗牌</button>
+          </div>
+          <div id="playHint" class="hidden" style="text-align:center;font-size:12px;color:var(--gold);">
+            👉 先打出下方【酒诡卡】，再点击任意酒杯饮用！
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-title"><span>🃏 你的酒诡手牌</span><span id="nextMultBadge" style="color:var(--gold)">下杯倍率: ×1</span></div>
+          <div class="grid-2" id="cardsGrid"></div>
+        </div>
+      </div>
+
+      <!-- ==================== 游戏 4：疯狂酒桌牛牛 ==================== -->
+      <div id="niuniuArena" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="panel">
+          <div class="panel-title">
+            <span>🐂 疯狂酒桌牛牛</span>
+            <span style="color:var(--gold)">牛牛×3 ｜ 炸弹/五花/五小×5</span>
+          </div>
+          <div id="nnBetPanel">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">1. 选择本局底注：</div>
+            <div class="grid-3" id="nnBetGrid" style="margin-bottom:10px;">
+              <button class="chip-btn active" data-bet="2">2 口<small>小试牛刀</small></button>
+              <button class="chip-btn" data-bet="5">5 口<small>半杯刺激</small></button>
+              <button class="chip-btn" data-bet="10">1 杯 (10口)<small>硬核对决</small></button>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">2. 是否抢庄（抢庄最终酒量 ×2）：</div>
+            <div class="grid-2">
+              <button class="btn btn-secondary" onclick="playNiuniu(1)">稳健不抢庄 (×1)</button>
+              <button class="btn btn-gold" onclick="playNiuniu(2)">🔥 疯狂抢庄 (×2)</button>
+            </div>
+          </div>
+          <div id="nnResultPanel" class="hidden" style="margin-top:8px;">
+            <div style="text-align:center;margin-bottom:8px;">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">😈 恶魔手牌：<span class="rank-tag" id="nnAiRank">-</span></div>
+              <div class="poker-row" id="nnAiCards"></div>
+            </div>
+            <div style="text-align:center;margin-bottom:10px;">
+              <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">🙋 你的手牌：<span class="rank-tag" id="nnYouRank">-</span></div>
+              <div class="poker-row" id="nnYouCards"></div>
+            </div>
+            <div id="nnSummary" style="text-align:center;font-size:13px;font-weight:700;color:var(--gold);margin-bottom:10px;"></div>
+            <button class="btn btn-primary" onclick="resetNiuniu()">再来一局牛牛</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 游戏 5：极速酒局德州 ==================== -->
+      <div id="texasArena" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="panel">
+          <div class="panel-title">
+            <span id="txStageLabel">♠️ 极速酒局德州 · 翻牌前</span>
+            <span style="color:var(--gold)" id="txPotLabel">当前底池：3 口</span>
+          </div>
+          <div style="text-align:center;margin-bottom:8px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">😈 恶魔底牌：<span id="txAiRankText">未摊牌</span></div>
+            <div class="poker-row" id="txAiCards"></div>
+          </div>
+          <div style="background:rgba(0,0,0,0.28);border-radius:12px;padding:8px;margin:8px 0;text-align:center;">
+            <div style="font-size:11px;color:var(--cyan);margin-bottom:4px;">公共牌区（5张）</div>
+            <div class="poker-row" id="txBoardCards"></div>
+          </div>
+          <div style="text-align:center;margin-bottom:10px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">🙋 你的底牌：<span class="rank-tag" id="txYouRankText">-</span></div>
+            <div class="poker-row" id="txYouCards"></div>
+          </div>
+          <div id="txActions" class="grid-2">
+            <button class="btn btn-secondary" onclick="txAction('call')">✅ 跟注 / 过牌</button>
+            <button class="btn btn-secondary" onclick="txAction('raise5')">➕ 加码 5 口</button>
+            <button class="btn btn-gold" onclick="txAction('raise10')">🔥 加码 1 杯 (10口)</button>
+            <button class="btn btn-primary" onclick="txAction('allin')">💥 梭哈 All-in</button>
+          </div>
+          <div style="margin-top:8px;" id="txFoldRow">
+            <button class="btn btn-secondary" style="color:var(--red);" onclick="txAction('fold')">🏳️ 弃牌认怂</button>
+          </div>
+          <div id="txNextRow" class="hidden" style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="initTexasHand()">下一手德州扑克</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部实时账本与对局记录 -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>📜 实时酒量账本与防作弊记录</span>
+          <div style="display:flex;gap:10px;">
+            <button onclick="resetScores()" style="background:none;border:none;color:var(--gold);font-size:12px;cursor:pointer;">清零酒量</button>
+            <button onclick="backToLobby()" style="background:none;border:none;color:var(--cyan);font-size:12px;cursor:pointer;">切换游戏</button>
+          </div>
+        </div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+
+    <div class="disclaimer">提示：未成年人禁止饮酒，聚会娱乐请量力而行，切勿酒后驾车。</div>
+  </div>
+
+  <script>
+    // ==================== 1. Web Audio 合成音效引擎 ====================
+    let soundEnabled = true;
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playSFX(type) {
+      if (!soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        if (type === 'click') {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(280, now + 0.06);
+          gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain); gain.connect(ctx.destination); osc.start(now); osc.stop(now + 0.06);
+        } else if (type === 'dice') {
+          [0, 0.07, 0.14, 0.22, 0.31].forEach((offset, idx) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(750 + idx * 140, now + offset); osc.frequency.exponentialRampToValueAtTime(220, now + offset + 0.05);
+            gain.gain.setValueAtTime(0.22, now + offset); gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.055);
+            osc.connect(gain); gain.connect(ctx.destination); osc.start(now + offset); osc.stop(now + offset + 0.06);
+          });
+        } else if (type === 'card') {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = 'sawtooth'; osc.frequency.setValueAtTime(320, now); osc.frequency.exponentialRampToValueAtTime(640, now + 0.09);
+          gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain); gain.connect(ctx.destination); osc.start(now); osc.stop(now + 0.09);
+        } else if (type === 'drink') {
+          [880, 1320].forEach(freq => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.connect(gain); gain.connect(ctx.destination); osc.start(now); osc.stop(now + 0.35);
+          });
+        } else if (type === 'alert') {
+          [600, 420, 600].forEach((freq, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.type = 'square'; osc.frequency.setValueAtTime(freq, now + i * 0.1); gain.gain.setValueAtTime(0.12, now + i * 0.1); gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.08);
+            osc.connect(gain); gain.connect(ctx.destination); osc.start(now + i * 0.1); osc.stop(now + i * 0.1 + 0.085);
+          });
+        }
+      } catch (e) {}
+    }
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊 音效' : '🔇 静音';
+      if (soundEnabled) playSFX('click');
+    }
+
+    // ==================== 2. 跨手机 WebRTC DataChannel + 同机 BroadcastChannel 同步 ====================
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomId = urlParams.get('room') || String(Math.floor(1000 + Math.random() * 9000));
+    const peerId = Math.random().toString(36).slice(2, 8);
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('demon_bar_room_' + roomId) : null;
+
+    let pc = null;
+    let dataChannel = null;
+    let remoteConnectedCount = 0;
+
+    function broadcastNetMsg(payload) {
+      const full = { ...payload, peerId };
+      if (channel) channel.postMessage(full);
+      if (dataChannel && dataChannel.readyState === 'open') {
+        try { dataChannel.send(JSON.stringify(full)); } catch (e) {}
+      }
+    }
+
+    function handleIncomingNetMsg(data) {
+      if (!data || data.peerId === peerId) return;
+      if (data.type === 'DICE_ROLL_ALERT') {
+        diceState.aiRolls = data.rolls;
+        updateRollBadges();
+        playSFX('alert');
+        addLog(`🚨 【跨端防作弊播报】远端手机在本局重摇了骰子（累计第 <strong>${data.rolls}</strong> 次）！`);
+      } else if (data.type === 'DICE_BID') {
+        diceState.currentBid = data.bid;
+        if (data.bid.face === 1) diceState.oneCalled = true;
+        updateDiceBidBanner();
+        playSFX('click');
+        addLog(`📢 【跨端同步】对手喊出：<strong>${data.bid.count} 个 ${data.bid.face}</strong>`);
+      }
+    }
+
+    if (channel) {
+      channel.onmessage = (ev) => handleIncomingNetMsg(ev.data);
+    }
+
+    function setupDataChannel(dc) {
+      dataChannel = dc;
+      dc.onopen = () => {
+        remoteConnectedCount++;
+        updateNetUI(true);
+        playSFX('drink');
+        addLog('🌐 <strong>跨手机 WebRTC 点对点直连已建立！</strong>现在两台手机可实时同步摇骰防作弊与喊数。');
+      };
+      dc.onclose = () => {
+        remoteConnectedCount = Math.max(0, remoteConnectedCount - 1);
+        updateNetUI(remoteConnectedCount > 0);
+      };
+      dc.onmessage = (ev) => {
+        try { handleIncomingNetMsg(JSON.parse(ev.data)); } catch (e) {}
+      };
+    }
+
+    function updateNetUI(isConnected) {
+      const pill = document.getElementById('netStatusPill');
+      const peersTxt = document.getElementById('onlinePeersText');
+      if (isConnected) {
+        pill.textContent = '🟢 跨端已直连';
+        pill.className = 'net-pill connected';
+        peersTxt.textContent = `当前已连：${remoteConnectedCount} 台远端手机`;
+      } else {
+        pill.textContent = '📡 待扫码/配对';
+        pill.className = 'net-pill';
+        peersTxt.textContent = `当前已连：0 台远端手机`;
+      }
+    }
+
+    async function waitIceComplete(peerConn) {
+      if (peerConn.iceGatheringState === 'complete') return;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 2500);
+        peerConn.addEventListener('icegatheringstatechange', () => {
+          if (peerConn.iceGatheringState === 'complete') {
+            clearTimeout(timer);
+            resolve();
+          }
+        });
+      });
+    }
+
+    async function createWebRTCOffer() {
+      playSFX('click');
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      setupDataChannel(pc.createDataChannel('game'));
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await waitIceComplete(pc);
+      document.getElementById('sdpBox').value = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
+      alert('邀请码已生成！请复制并发送给微信/TG好友，让对方在【② 好友生成应答码】处粘贴生成应答码。');
+    }
+
+    async function answerWebRTCOffer() {
+      const raw = document.getElementById('sdpBox').value.trim();
+      if (!raw) { alert('请先粘贴房主发来的邀请码！'); return; }
+      playSFX('click');
+      pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+      pc.ondatachannel = (ev) => setupDataChannel(ev.channel);
+      const offerDesc = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      await pc.setRemoteDescription(offerDesc);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await waitIceComplete(pc);
+      document.getElementById('sdpBox').value = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
+      alert('应答码已生成！请复制发回给房主，房主点【③ 房主确认直连】即可完成跨手机联机。');
+    }
+
+    async function acceptWebRTCAnswer() {
+      const raw = document.getElementById('sdpBox').value.trim();
+      if (!pc || !raw) { alert('请先生成邀请码并粘贴好友发回的应答码！'); return; }
+      playSFX('click');
+      const answerDesc = JSON.parse(decodeURIComponent(escape(atob(raw))));
+      await pc.setRemoteDescription(answerDesc);
+      alert('正在建立点对点直连，顶部状态变为【🟢 跨端已直连】即表示成功！');
+    }
+
+    function copySDPBox() {
+      const box = document.getElementById('sdpBox');
+      box.select();
+      navigator.clipboard && navigator.clipboard.writeText(box.value);
+      playSFX('click');
+    }
+
+    function openQRModal() {
+      playSFX('click');
+      const shareUrl = `${window.location.origin}${window.location.pathname}?room=${roomId}`;
+      document.getElementById('modalRoomCode').textContent = `#${roomId}`;
+      document.getElementById('shareUrlInput').value = shareUrl;
+      document.getElementById('qrImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(shareUrl)}`;
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+    function closeQRModal() { document.getElementById('qrModal').classList.add('hidden'); }
+    function copyShareLink() {
+      const inp = document.getElementById('shareUrlInput');
+      inp.select();
+      navigator.clipboard && navigator.clipboard.writeText(inp.value);
+      playSFX('click');
+      alert('房间链接已复制！发到微信或 Telegram 即可打开（跨手机直连可在弹窗内用邀请码/应答码配对）。');
+    }
+
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready(); tg.expand();
+      const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (user && user.first_name) {
+        document.getElementById('playerName').textContent = user.first_name;
+        document.getElementById('envBadge').textContent = 'TG Mini App';
+      }
+    }
+
+    // ==================== 3. 五级酒量自动换算引擎 ====================
+    function formatDrinkUnits(sips) {
+      const sign = sips < 0 ? '-' : '';
+      let rem = Math.abs(Math.round(sips));
+      const boxes = Math.floor(rem / 1200); rem %= 1200;
+      const dozens = Math.floor(rem / 300); rem %= 300;
+      const bottles = Math.floor(rem / 50); rem %= 50;
+      const cups = Math.floor(rem / 10); rem %= 10;
+      const parts = [];
+      if (boxes) parts.push(`${boxes}箱`);
+      if (dozens) parts.push(`${dozens}打`);
+      if (bottles) parts.push(`${bottles}瓶`);
+      if (cups) parts.push(`${cups}杯`);
+      if (rem || parts.length === 0) parts.push(`${rem}口`);
+      return sign + parts.join(' ');
+    }
+
+    let appState = { selectedGame: 'dice', mode: '真喝酒模式', maxLimit: 30, youDrunk: 0, aiDrunk: 0 };
+
+    document.querySelectorAll('#gameSelectGrid .chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playSFX('click');
+        document.querySelectorAll('#gameSelectGrid .chip-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        appState.selectedGame = btn.dataset.game;
+      });
+    });
+    document.querySelectorAll('#modeGrid .chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        playSFX('click');
+        document.querySelectorAll('#modeGrid .chip-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        appState.mode = btn.dataset.mode;
+      });
+    });
+
+    function addLog(msg) {
+      const box = document.getElementById('logBox');
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      div.innerHTML = msg;
+      box.prepend(div);
+    }
+
+    function updateLedgerUI() {
+      document.getElementById('youDrunkText').textContent = `${appState.youDrunk} / ${appState.maxLimit} 口`;
+      document.getElementById('youUnitText').textContent = `折合：${formatDrinkUnits(appState.youDrunk)}`;
+      document.getElementById('youBar').style.width = `${Math.min(100, (appState.youDrunk / appState.maxLimit) * 100)}%`;
+
+      document.getElementById('aiDrunkText').textContent = `${appState.aiDrunk} / ${appState.maxLimit} 口`;
+      document.getElementById('aiUnitText').textContent = `折合：${formatDrinkUnits(appState.aiDrunk)}`;
+      document.getElementById('aiBar').style.width = `${Math.min(100, (appState.aiDrunk / appState.maxLimit) * 100)}%`;
+    }
+
+    function applyDrinkPenalty(who, sips, reason) {
+      playSFX('drink');
+      if (who === 'you') {
+        appState.youDrunk = Math.max(0, appState.youDrunk + sips);
+        addLog(`🥂 ${reason}：你增加 <strong>${sips >= 0 ? '+' + sips : sips} 口</strong>（${formatDrinkUnits(sips)}）`);
+      } else {
+        appState.aiDrunk = Math.max(0, appState.aiDrunk + sips);
+        addLog(`😈 ${reason}：对手增加 <strong>${sips >= 0 ? '+' + sips : sips} 口</strong>（${formatDrinkUnits(sips)}）`);
+      }
+      updateLedgerUI();
+      checkGlobalBust();
+    }
+
+    function checkGlobalBust() {
+      const youBust = appState.youDrunk >= appState.maxLimit;
+      const aiBust = appState.aiDrunk >= appState.maxLimit;
+      if (!youBust && !aiBust) return false;
+      let msg = '';
+      if (youBust && aiBust) msg = '💥 双方同时达到酒量上限，平局！';
+      else if (aiBust) msg = `🏆 对手喝爆出局！你赢了！按【${appState.mode}】执行结算。`;
+      else msg = `💀 你达到了酒量上限（${formatDrinkUnits(appState.youDrunk)}）！按【${appState.mode}】接受惩罚～`;
+      addLog(`<strong style="color:#f6c453;">${msg}</strong>`);
+      setTimeout(() => alert(msg), 120);
+      return true;
+    }
+
+    function enterGame() {
+      playSFX('click');
+      appState.maxLimit = parseInt(document.getElementById('limitSelect').value, 10);
+      document.getElementById('lobbyView').classList.add('hidden');
+      document.getElementById('arenaWrapper').classList.remove('hidden');
+      ['diceArena', 'zhajinhuaArena', 'demonArena', 'niuniuArena', 'texasArena'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      updateLedgerUI();
+
+      if (appState.selectedGame === 'dice') {
+        document.getElementById('diceArena').classList.remove('hidden');
+        startDiceRound(false);
+      } else if (appState.selectedGame === 'zhajinhua') {
+        document.getElementById('zhajinhuaArena').classList.remove('hidden');
+        initZjhHand();
+      } else if (appState.selectedGame === 'demon') {
+        document.getElementById('demonArena').classList.remove('hidden');
+        initDemonGame();
+      } else if (appState.selectedGame === 'niuniu') {
+        document.getElementById('niuniuArena').classList.remove('hidden');
+        resetNiuniu();
+      } else if (appState.selectedGame === 'texas') {
+        document.getElementById('texasArena').classList.remove('hidden');
+        initTexasHand();
+      }
+    }
+
+    function backToLobby() {
+      playSFX('click');
+      document.getElementById('arenaWrapper').classList.add('hidden');
+      document.getElementById('lobbyView').classList.remove('hidden');
+    }
+
+    function resetScores() {
+      playSFX('click');
+      appState.youDrunk = 0; appState.aiDrunk = 0;
+      updateLedgerUI();
+      addLog('🔄 已清零双方当前酒量进度！');
+    }
+
+    // ==================== 游戏 1：酒吧防作弊大话骰 ====================
+    let diceState = {
+      round: 1, myDice: [1, 2, 3, 4, 5], aiDice: [2, 3, 4, 5, 6],
+      peeked: true, myRolls: 0, aiRolls: 0, selCount: 3, selFace: 4,
+      currentBid: null, oneCalled: false, over: false
+    };
+
+    (function initBidGrids() {
+      const cGrid = document.getElementById('bidCountGrid');
+      [2, 3, 4, 5, 6, 7].forEach(cnt => {
+        const b = document.createElement('div');
+        b.className = 'bid-pill' + (cnt === 3 ? ' active' : '');
+        b.textContent = `${cnt} 个`;
+        b.onclick = () => {
+          playSFX('click'); diceState.selCount = cnt;
+          document.querySelectorAll('#bidCountGrid .bid-pill').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+        };
+        cGrid.appendChild(b);
+      });
+      const fGrid = document.getElementById('bidFaceGrid');
+      [1, 2, 3, 4, 5, 6].forEach(face => {
+        const b = document.createElement('div');
+        b.className = 'bid-pill' + (face === 4 ? ' active' : '');
+        b.textContent = `${face} 点`;
+        b.onclick = () => {
+          playSFX('click'); diceState.selFace = face;
+          document.querySelectorAll('#bidFaceGrid .bid-pill').forEach(x => x.classList.remove('active'));
+          b.classList.add('active');
+        };
+        fGrid.appendChild(b);
+      });
+    })();
+
+    let lastShakeTime = 0;
+    window.addEventListener('devicemotion', (e) => {
+      if (appState.selectedGame !== 'dice' || document.getElementById('diceArena').classList.contains('hidden')) return;
+      const acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      const force = Math.abs(acc.x) + Math.abs(acc.y) + Math.abs(acc.z);
+      if (force > 34 && Date.now() - lastShakeTime > 1200) {
+        lastShakeTime = Date.now();
+        rollMyDice(true);
+      }
+    });
+
+    function startDiceRound(nextRound) {
+      if (nextRound) diceState.round++;
+      diceState.myRolls = 0; diceState.aiRolls = 0;
+      diceState.currentBid = null; diceState.oneCalled = false; diceState.over = false; diceState.peeked = true;
+      document.getElementById('diceRoundNum').textContent = diceState.round;
+      document.getElementById('diceShowdownBox').classList.add('hidden');
+      document.getElementById('callLiarBtn').disabled = true;
+      document.getElementById('submitBidBtn').disabled = false;
+
+      diceState.myDice = Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1);
+      diceState.aiDice = Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1);
+      diceState.myRolls = 1; diceState.aiRolls = 1;
+      updateRollBadges();
+      renderMyDice(true);
+      updateDiceBidBanner();
+      addLog(`🎲 大话骰第 ${diceState.round} 局开始，双方摇骰计数已重置为 <strong>1 次</strong>。`);
+    }
+
+    function rollMyDice(isManual) {
+      if (diceState.over) return;
+      playSFX('dice');
+      diceState.myDice = Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1);
+      diceState.myRolls++;
+      updateRollBadges();
+      renderMyDice(true);
+      if (isManual && diceState.myRolls > 1) {
+        addLog(`⚠️ 你在本局第 <strong>${diceState.myRolls}</strong> 次摇动了骰子（所有端均已记录）！`);
+        broadcastNetMsg({ type: 'DICE_ROLL_ALERT', rolls: diceState.myRolls });
+      }
+    }
+
+    function simulateOpponentReroll() {
+      if (diceState.over) return;
+      playSFX('alert');
+      diceState.aiDice = Array.from({ length: 5 }, () => Math.floor(Math.random() * 6) + 1);
+      diceState.aiRolls++;
+      updateRollBadges();
+      addLog(`🚨 【防作弊预警】对手在本局偷偷重摇了骰子（累计 <strong>${diceState.aiRolls}</strong> 次）！`);
+    }
+
+    function updateRollBadges() {
+      const yB = document.getElementById('youRollBadge');
+      yB.textContent = diceState.myRolls <= 1 ? '已摇 1 次 (正常)' : `⚠️ 已摇 ${diceState.myRolls} 次 (重摇过)`;
+      yB.className = 'roll-badge ' + (diceState.myRolls <= 1 ? 'roll-ok' : 'roll-warn');
+
+      const aB = document.getElementById('aiRollBadge');
+      aB.textContent = diceState.aiRolls <= 1 ? '已摇 1 次 (正常)' : `🚨 已摇 ${diceState.aiRolls} 次 (疑似动骰)`;
+      aB.className = 'roll-badge ' + (diceState.aiRolls <= 1 ? 'roll-ok' : 'roll-warn');
+    }
+
+    function toggleDicePeek() { playSFX('click'); diceState.peeked = !diceState.peeked; renderMyDice(false); }
+
+    function renderMyDice(shake) {
+      const row = document.getElementById('youDiceRow');
+      row.innerHTML = diceState.myDice.map(v => {
+        if (!diceState.peeked) return `<div class="die" style="background:#2e1f3d;color:#9e8fb2;">?</div>`;
+        const isRed = v === 1 || v === 4;
+        return `<div class="die ${isRed ? 'red-die' : ''} ${shake ? 'shake' : ''}">${v}</div>`;
+      }).join('');
+    }
+
+    function updateDiceBidBanner() {
+      const banner = document.getElementById('currentBidBanner');
+      const sub = document.getElementById('bidStatusSub');
+      const oneWild = document.getElementById('diceOneWildCheck').checked;
+      if (!diceState.currentBid) banner.textContent = '等待开叫 · 请选“几个几”';
+      else banner.textContent = `${diceState.currentBid.who === 'you' ? '🙋 你喊出' : '😈 对手喊出'}：${diceState.currentBid.count} 个 ${diceState.currentBid.face}`;
+      if (!oneWild) sub.textContent = '纯斋局：1点不作万能点数';
+      else sub.textContent = diceState.oneCalled ? '⚠️ 1点已被叫过，本局1点不再通用（纯斋）！' : '✨ 1点未叫过，1点可当任意点数（飞）';
+    }
+
+    function isBidHigher(newBid, oldBid) {
+      if (!oldBid) return true;
+      if (newBid.count > oldBid.count) return true;
+      if (newBid.count === oldBid.count && newBid.face > oldBid.face) return true;
+      return false;
+    }
+
+    function submitMyBid() {
+      if (diceState.over) return;
+      const newBid = { who: 'you', count: diceState.selCount, face: diceState.selFace };
+      if (!isBidHigher(newBid, diceState.currentBid)) {
+        playSFX('alert');
+        alert(`喊数必须大于上一手（当前为 ${diceState.currentBid.count} 个 ${diceState.currentBid.face}）！`);
+        return;
+      }
+      playSFX('click');
+      diceState.currentBid = newBid;
+      if (newBid.face === 1) diceState.oneCalled = true;
+      updateDiceBidBanner();
+      document.getElementById('callLiarBtn').disabled = false;
+      addLog(`📢 你静音喊出：<strong>${newBid.count} 个 ${newBid.face}</strong>`);
+      broadcastNetMsg({ type: 'DICE_BID', bid: newBid });
+
+      // 若尚未连接远端真人手机，则由本地 AI 响应方便随时单人试玩
+      if (remoteConnectedCount === 0) {
+        setTimeout(() => {
+          if (diceState.over) return;
+          if (newBid.count >= 6 || (newBid.count >= 4 && Math.random() < 0.45)) {
+            addLog('⚡ 对手不信，拍桌喊出【开盅抓谎】！');
+            resolveDiceChallenge('ai');
+          } else {
+            const nextCount = newBid.face < 6 && Math.random() < 0.5 ? newBid.count : newBid.count + 1;
+            const nextFace = nextCount === newBid.count ? newBid.face + 1 : newBid.face;
+            diceState.currentBid = { who: 'ai', count: nextCount, face: nextFace };
+            if (nextFace === 1) diceState.oneCalled = true;
+            updateDiceBidBanner();
+            playSFX('click');
+            addLog(`😈 对手反喊：<strong>${nextCount} 个 ${nextFace}</strong>`);
+          }
+        }, 600);
+      }
+    }
+
+    function countMatchingDice(allDice, targetFace) {
+      const oneWild = document.getElementById('diceOneWildCheck').checked && !diceState.oneCalled && targetFace !== 1;
+      return allDice.filter(d => d === targetFace || (oneWild && d === 1)).length;
+    }
+
+    function challengeDiceBid() { if (!diceState.over && diceState.currentBid) resolveDiceChallenge('you'); }
+
+    function resolveDiceChallenge(challenger) {
+      diceState.over = true;
+      document.getElementById('submitBidBtn').disabled = true;
+      document.getElementById('callLiarBtn').disabled = true;
+      document.getElementById('diceShowdownBox').classList.remove('hidden');
+
+      const bid = diceState.currentBid;
+      const actual = countMatchingDice([...diceState.myDice, ...diceState.aiDice], bid.face);
+      const bidSuccess = actual >= bid.count;
+      document.getElementById('aiDiceRow').innerHTML = diceState.aiDice.map(v => `<div class="die ${v===1||v===4?'red-die':''}">${v}</div>`).join('');
+      const loser = bidSuccess ? challenger : (challenger === 'you' ? 'ai' : 'you');
+      document.getElementById('diceResultText').innerHTML = `场上共有 <strong>${actual} 个 ${bid.face}</strong>（喊的是 ${bid.count} 个）→ ${bidSuccess ? '喊数成立！' : '吹牛抓现行！'}`;
+      applyDrinkPenalty(loser, 5, `大话骰开盅落败（实有${actual}个${bid.face}）`);
+    }
+
+    // ==================== 游戏 2：梦幻扎金花 ====================
+    let zjhState = { deck: [], youCards: [], aiCards: [], looked: false, selectedIdx: -1, pot: 4, swapped: false, bought4th: false, over: false };
+    function evalZjhBest3(cards) {
+      const combos = cards.length === 3 ? [cards] : cards.map((_, i) => cards.filter((__, idx) => idx !== i));
+      let best = { score: -1, name: '' };
+      combos.forEach(c3 => {
+        const s = [...c3].sort((a, b) => b.rank - a.rank);
+        const isFlush = s[0].suit === s[1].suit && s[1].suit === s[2].suit;
+        const isPair = s[0].rank === s[1].rank || s[1].rank === s[2].rank;
+        const isThree = s[0].rank === s[2].rank;
+        const isStraight = (s[0].rank - s[1].rank === 1 && s[1].rank - s[2].rank === 1) || (s[0].rank === 14 && s[1].rank === 3 && s[2].rank === 2);
+        let cat = 0, name = '散牌';
+        if (isThree) { cat = 5; name = '豹子 (×3)'; }
+        else if (isFlush && isStraight) { cat = 4; name = '顺金/同花顺 (×2)'; }
+        else if (isFlush) { cat = 3; name = '金花/同花'; }
+        else if (isStraight) { cat = 2; name = '顺子'; }
+        else if (isPair) { cat = 1; name = '对子'; }
+        const val = cat * 10000 + s[0].rank * 225 + s[1].rank * 15 + s[2].rank;
+        if (val > best.score) best = { score: val, name, mult: isThree ? 3 : (isFlush && isStraight ? 2 : 1) };
+      });
+      return best;
+    }
+    function initZjhHand() {
+      playSFX('card'); const deck = createDeck();
+      zjhState = { deck, youCards: deck.slice(0, 3), aiCards: deck.slice(3, 6), looked: false, selectedIdx: -1, pot: 4, swapped: false, bought4th: false, over: false };
+      document.getElementById('zjhLookBtn').disabled = false;
+      document.getElementById('zjhSwapBtn').disabled = false;
+      document.getElementById('zjhBuy4thBtn').disabled = false;
+      document.getElementById('zjhMainActions').classList.remove('hidden');
+      document.getElementById('zjhNextRow').classList.add('hidden');
+      renderZjh();
+    }
+    function zjhLookCards() { if (!zjhState.looked && !zjhState.over) { playSFX('card'); zjhState.looked = true; document.getElementById('zjhLookBtn').disabled = true; renderZjh(); } }
+    function selectZjhCard(idx) { if (!zjhState.looked || zjhState.over) { alert('请先【看牌】再点选要换掉的手牌！'); return; } playSFX('click'); zjhState.selectedIdx = zjhState.selectedIdx === idx ? -1 : idx; renderZjh(); }
+    function zjhSwapSelectedCard() {
+      if (zjhState.over || zjhState.swapped) return;
+      if (!zjhState.looked || zjhState.selectedIdx === -1) { alert('请先【看牌】并点击选中 1 张手牌！'); return; }
+      playSFX('card'); zjhState.swapped = true; document.getElementById('zjhSwapBtn').disabled = true;
+      zjhState.youCards[zjhState.selectedIdx] = zjhState.deck[10]; zjhState.selectedIdx = -1;
+      applyDrinkPenalty('you', 10, '梦幻技能【1杯换1张底牌】'); renderZjh();
+    }
+    function zjhBuyFourthCard() {
+      if (zjhState.over || zjhState.bought4th) return;
+      playSFX('card'); zjhState.bought4th = true; zjhState.looked = true;
+      document.getElementById('zjhLookBtn').disabled = true; document.getElementById('zjhBuy4thBtn').disabled = true;
+      zjhState.youCards.push(zjhState.deck[11]);
+      applyDrinkPenalty('you', 10, '梦幻技能【1杯购买第4张牌】'); renderZjh();
+    }
+    function zjhCallRaise(baseAdd) {
+      if (zjhState.over) return; playSFX('click');
+      const actualAdd = zjhState.looked ? baseAdd * 2 : baseAdd; zjhState.pot += actualAdd * 2;
+      addLog(`🪙 你${zjhState.looked ? '明牌' : '闷牌'}跟注 +${actualAdd} 口，底池 <strong>${zjhState.pot} 口</strong>`); renderZjh();
+    }
+    function zjhShowdown() {
+      if (zjhState.over) return; zjhState.over = true; zjhState.looked = true;
+      const youRes = evalZjhBest3(zjhState.youCards), aiRes = evalZjhBest3(zjhState.aiCards);
+      const youWin = youRes.score >= aiRes.score;
+      const finalPenalty = zjhState.pot * (youWin ? (youRes.mult || 1) : (aiRes.mult || 1));
+      document.getElementById('zjhMainActions').classList.add('hidden'); document.getElementById('zjhNextRow').classList.remove('hidden'); renderZjh();
+      applyDrinkPenalty(youWin ? 'ai' : 'you', finalPenalty, `扎金花开牌【${youWin ? youRes.name + ' 胜 ' + aiRes.name : aiRes.name + ' 胜 ' + youRes.name}】`);
+    }
+    function renderZjh() {
+      document.getElementById('zjhPotLabel').textContent = `底池：${zjhState.pot} 口`;
+      document.getElementById('zjhAiCards').innerHTML = zjhState.aiCards.map(c => renderCardHTML(c, !zjhState.over)).join('');
+      document.getElementById('zjhAiRankText').textContent = zjhState.over ? evalZjhBest3(zjhState.aiCards).name : '暗牌闷打中';
+      document.getElementById('zjhYouCards').innerHTML = zjhState.youCards.map((c, idx) => {
+        if (!zjhState.looked) return `<div class="p-card back"></div>`;
+        const isRed = c.suit === '♥' || c.suit === '♦';
+        return `<div class="p-card ${isRed ? 'red' : ''}${zjhState.selectedIdx === idx ? ' selected' : ''}" onclick="selectZjhCard(${idx})"><div>${rankLabel(c.rank)}</div><div class="p-card-center">${c.suit}</div><div style="text-align:right">${rankLabel(c.rank)}</div></div>`;
+      }).join('');
+      document.getElementById('zjhYouRankText').textContent = zjhState.looked ? evalZjhBest3(zjhState.youCards).name : '未看牌（闷牌跟注减半）';
+    }
+
+    // ==================== 通用扑克工具 & 恶魔调酒 / 牛牛 / 德州 ====================
+    const SUITS = ['♠', '♥', '♣', '♦'], RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+    function createDeck() {
+      const deck = []; for (const s of SUITS) for (const r of RANKS) deck.push({ suit: s, rank: r });
+      for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      return deck;
+    }
+    function rankLabel(r) { return r === 14 ? 'A' : r === 13 ? 'K' : r === 12 ? 'Q' : r === 11 ? 'J' : String(r); }
+    function renderCardHTML(card, hidden = false) {
+      if (hidden) return `<div class="p-card back"></div>`;
+      const isRed = card.suit === '♥' || card.suit === '♦';
+      return `<div class="p-card ${isRed ? 'red' : ''}"><div>${rankLabel(card.rank)}</div><div class="p-card-center">${card.suit}</div><div style="text-align:right">${rankLabel(card.rank)}</div></div>`;
+    }
+
+    const CUP_TEMPLATES = [
+      { name: '气泡苏打', base: 1, special: 0, icon: '🫧', type: 'soda' },
+      { name: '果味特调', base: 3, special: 0, icon: '🍹', type: 'cocktail' },
+      { name: '金汤力', base: 5, special: 0, icon: '🍸', type: 'gin' },
+      { name: '暗黑朗姆', base: 5, special: 5, icon: '🥃', type: 'rum' },
+      { name: '地狱烈酒', base: 8, special: 4, icon: '🔥', type: 'hell' },
+      { name: '冰镇醒酒水', base: -3, special: 0, icon: '🧊', type: 'water' }
+    ];
+    const ALL_CARDS = [
+      { id: 'peek', name: '🔍 偷窥酒标', req: 0, desc: '查看 1 杯未知酒的真实度数' },
+      { id: 'swap', name: '🔄 乾坤换杯', req: 3, desc: '随机互换左右两杯酒位置' },
+      { id: 'double', name: '🔥 烈酒加倍', req: 5, desc: '下一杯被喝下的酒伤害 ×2' },
+      { id: 'both', name: '👐 双手连饮', req: 6, desc: '你喝前2杯，第3杯硬塞给对方' },
+      { id: 'sober', name: '💧 醒酒药丸', req: 4, desc: '立即降低自己 5 口醉意值' },
+      { id: 'balance', name: '⚖️ 醉意天平', req: 12, desc: '与对方互换当前醉意值' }
+    ];
+    let demonState = { round: 1, phase: 'preview', reroll: 1, nextMult: 1, comboMult: 1, cups: [], hand: [] };
+    function initDemonGame() {
+      demonState = { round: 1, phase: 'preview', reroll: 1, nextMult: 1, comboMult: 1, cups: [], hand: [] };
+      for (let i = 0; i < 3; i++) demonState.hand.push({ ...ALL_CARDS[Math.floor(Math.random() * ALL_CARDS.length)], uid: Math.random().toString(36).slice(2) });
+      demonSetupRound();
+    }
+    function demonGenCups() {
+      const arr = []; for (let i = 0; i < 3; i++) arr.push({ ...CUP_TEMPLATES[Math.floor(Math.random() * CUP_TEMPLATES.length)], revealed: true, peeked: false, drunk: false });
+      const counts = {}; arr.forEach(c => counts[c.type] = (counts[c.type] || 0) + 1);
+      const m = Math.max(...Object.values(counts)); demonState.comboMult = m === 3 ? 2.0 : (m === 2 ? 1.5 : 1.0); demonState.cups = arr;
+    }
+    function demonSetupRound() {
+      demonState.phase = 'preview'; demonState.reroll = 1; demonState.nextMult = 1; demonGenCups();
+      document.getElementById('rerollBtn').disabled = false; document.getElementById('previewActions').classList.remove('hidden'); document.getElementById('playHint').classList.add('hidden'); renderDemon();
+    }
+    function demonReroll() { if (demonState.reroll > 0) { playSFX('click'); demonState.reroll--; demonGenCups(); document.getElementById('rerollBtn').disabled = true; renderDemon(); } }
+    function demonShuffle() {
+      playSFX('card'); for (let i = demonState.cups.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [demonState.cups[i], demonState.cups[j]] = [demonState.cups[j], demonState.cups[i]]; }
+      demonState.cups.forEach(c => { c.revealed = false; c.peeked = false; }); demonState.phase = 'player';
+      document.getElementById('previewActions').classList.add('hidden'); document.getElementById('playHint').classList.remove('hidden'); renderDemon();
+    }
+    function demonDrink(idx, who) {
+      const cup = demonState.cups[idx]; if (!cup || cup.drunk) return; cup.drunk = true; cup.revealed = true;
+      const dmg = Math.round((cup.base + cup.special) * demonState.comboMult * demonState.nextMult); demonState.nextMult = 1;
+      applyDrinkPenalty(who, dmg, `喝下【${cup.name}】`);
+    }
+    function onDemonSelectCup(idx) {
+      if (demonState.phase !== 'player') return; demonDrink(idx, 'you'); renderDemon();
+      if (appState.youDrunk >= appState.maxLimit || appState.aiDrunk >= appState.maxLimit) return;
+      demonState.phase = 'ai'; renderDemon();
+      setTimeout(() => {
+        const avail = demonState.cups.map((c, i) => (!c.drunk ? i : -1)).filter(i => i !== -1);
+        if (avail.length > 0) demonDrink(avail[Math.floor(Math.random() * avail.length)], 'ai');
+        renderDemon();
+        if (appState.youDrunk >= appState.maxLimit || appState.aiDrunk >= appState.maxLimit) return;
+        demonState.round++; if (demonState.hand.length < 4) demonState.hand.push({ ...ALL_CARDS[Math.floor(Math.random() * ALL_CARDS.length)], uid: Math.random().toString(36).slice(2) });
+        demonSetupRound();
+      }, 500);
+    }
+    function useDemonCard(uid) {
+      if (demonState.phase !== 'player') return; const idx = demonState.hand.findIndex(c => c.uid === uid); if (idx === -1) return;
+      const card = demonState.hand[idx]; if (appState.youDrunk < card.req) return; playSFX('card'); demonState.hand.splice(idx, 1);
+      if (card.id === 'peek') { const t = demonState.cups.find(c => !c.drunk && !c.peeked); if (t) t.peeked = true; }
+      else if (card.id === 'swap') { [demonState.cups[0], demonState.cups[2]] = [demonState.cups[2], demonState.cups[0]]; }
+      else if (card.id === 'double') { demonState.nextMult *= 2; }
+      else if (card.id === 'sober') { applyDrinkPenalty('you', -5, '使用【醒酒药丸】'); }
+      else if (card.id === 'balance') { [appState.youDrunk, appState.aiDrunk] = [appState.aiDrunk, appState.youDrunk]; updateLedgerUI(); }
+      else if (card.id === 'both') {
+        const avail = demonState.cups.map((c, i) => (!c.drunk ? i : -1)).filter(i => i !== -1);
+        if (avail.length >= 3) { demonDrink(avail[0], 'you'); demonDrink(avail[1], 'you'); demonDrink(avail[2], 'ai'); demonState.round++; demonSetupRound(); return; }
+      }
+      renderDemon();
+    }
+    function renderDemon() {
+      document.getElementById('demonRoundLabel').textContent = `第 ${demonState.round} 轮 · ${demonState.phase === 'preview' ? '观察酒池' : '盲盒博弈'}`;
+      document.getElementById('comboInfo').textContent = `同类 ×${demonState.comboMult}`; document.getElementById('nextMultBadge').textContent = `下杯倍率: ×${demonState.nextMult}`;
+      const grid = document.getElementById('cupsGrid'); grid.innerHTML = '';
+      demonState.cups.forEach((cup, i) => {
+        const show = cup.revealed || cup.peeked; const div = document.createElement('div');
+        div.className = 'cup' + (!show ? ' hidden-cup' : '') + (cup.peeked && !cup.revealed ? ' peeked' : '') + (cup.drunk || demonState.phase !== 'player' ? ' disabled' : '');
+        div.innerHTML = show ? `<div style="font-size:24px">${cup.icon}</div><div style="font-weight:800;color:var(--gold)">${cup.base + cup.special >= 0 ? '+' : ''}${cup.base + cup.special} 口</div><div style="font-size:11px;color:var(--muted)">${cup.name}</div>` : `<div style="font-size:24px">❓</div><div style="font-weight:800;color:var(--gold)">未知酒杯</div><div style="font-size:11px;color:var(--muted)">点击饮用</div>`;
+        div.onclick = () => onDemonSelectCup(i); grid.appendChild(div);
+      });
+      const cGrid = document.getElementById('cardsGrid'); cGrid.innerHTML = '';
+      demonState.hand.forEach(c => {
+        const ok = appState.youDrunk >= c.req; const btn = document.createElement('button');
+        btn.className = 'chip-btn'; btn.disabled = demonState.phase !== 'player' || !ok;
+        btn.innerHTML = `<div style="font-size:12px;font-weight:700;display:flex;justify-content:space-between;"><span>${c.name}</span><span style="color:var(--gold);font-size:10px;">${ok ? '可用' : '需≥'+c.req+'口'}</span></div><small>${c.desc}</small>`;
+        btn.onclick = () => useDemonCard(c.uid); cGrid.appendChild(btn);
+      });
+    }
+
+    let nnBet = 2;
+    document.querySelectorAll('#nnBetGrid .chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => { playSFX('click'); document.querySelectorAll('#nnBetGrid .chip-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); nnBet = parseInt(btn.dataset.bet, 10); });
+    });
+    function nnPoint(r) { return r >= 10 ? 10 : r; }
+    function evaluateNiuniu(cards) {
+      const sumAll = cards.reduce((s, c) => s + nnPoint(c.rank), 0);
+      if (cards.every(c => c.rank < 5) && sumAll <= 10) return { name: '五小牛 (×5)', score: 15, mult: 5, high: Math.max(...cards.map(c => c.rank)) };
+      const counts = {}; cards.forEach(c => counts[c.rank] = (counts[c.rank] || 0) + 1);
+      if (Object.values(counts).includes(4)) return { name: '炸弹牛 (×5)', score: 14, mult: 5, high: Math.max(...cards.map(c => c.rank)) };
+      if (cards.every(c => c.rank >= 11 && c.rank <= 13)) return { name: '五花牛 (×5)', score: 13, mult: 5, high: Math.max(...cards.map(c => c.rank)) };
+      let bestNiu = -1;
+      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 4; j++) for (let k = j + 1; k < 5; k++) {
+        const s3 = nnPoint(cards[i].rank) + nnPoint(cards[j].rank) + nnPoint(cards[k].rank);
+        if (s3 % 10 === 0) { const rem = (sumAll - s3) % 10; const v = rem === 0 ? 10 : rem; if (v > bestNiu) bestNiu = v; }
+      }
+      const high = Math.max(...cards.map(c => c.rank));
+      if (bestNiu === -1) return { name: `无牛 · 高牌${rankLabel(high)} (×1)`, score: 0, mult: 1, high };
+      if (bestNiu === 10) return { name: '牛牛 (×3)', score: 10, mult: 3, high };
+      return { name: `牛${bestNiu} (${bestNiu>=7?'×2':'×1'})`, score: bestNiu, mult: bestNiu>=7?2:1, high };
+    }
+    function playNiuniu(robMult) {
+      playSFX('card'); const deck = createDeck(); const youCards = deck.slice(0, 5), aiCards = deck.slice(5, 10);
+      const youRes = evaluateNiuniu(youCards), aiRes = evaluateNiuniu(aiCards);
+      document.getElementById('nnBetPanel').classList.add('hidden'); document.getElementById('nnResultPanel').classList.remove('hidden');
+      document.getElementById('nnYouCards').innerHTML = youCards.map(c => renderCardHTML(c)).join(''); document.getElementById('nnAiCards').innerHTML = aiCards.map(c => renderCardHTML(c)).join('');
+      document.getElementById('nnYouRank').textContent = youRes.name; document.getElementById('nnAiRank').textContent = aiRes.name;
+      const youWin = youRes.score > aiRes.score || (youRes.score === aiRes.score && youRes.high >= aiRes.high);
+      const totalDrink = nnBet * (youWin ? youRes.mult : aiRes.mult) * robMult;
+      document.getElementById('nnSummary').textContent = youWin ? `🎉 你赢了！对手需喝：${totalDrink} 口` : `💀 庄家胜出！你需要喝：${totalDrink} 口`;
+      applyDrinkPenalty(youWin ? 'ai' : 'you', totalDrink, `牛牛败北【${youWin ? youRes.name + ' 胜 ' + aiRes.name : aiRes.name + ' 胜 ' + youRes.name}】`);
+    }
+    function resetNiuniu() { document.getElementById('nnBetPanel').classList.remove('hidden'); document.getElementById('nnResultPanel').classList.add('hidden'); }
+
+    let txState = { deck: [], youHole: [], aiHole: [], board: [], stage: 0, youBet: 1, aiBet: 2, over: false };
+    function eval5Cards(cards) {
+      const ranks = cards.map(c => c.rank).sort((a, b) => b - a), suits = cards.map(c => c.suit), isFlush = suits.every(s => s === suits[0]);
+      let isStraight = false, straightHigh = ranks[0];
+      if (new Set(ranks).size === 5) { if (ranks[0] - ranks[4] === 4) isStraight = true; else if (ranks[0] === 14 && ranks[1] === 5 && ranks[4] === 2) { isStraight = true; straightHigh = 5; } }
+      const counts = {}; ranks.forEach(r => counts[r] = (counts[r] || 0) + 1);
+      const groups = Object.entries(counts).map(([r, c]) => ({ r: Number(r), c })).sort((a, b) => b.c - a.c || b.r - a.r);
+      let cat = 0, name = '高牌';
+      if (isStraight && isFlush) { cat = 8; name = '同花顺'; } else if (groups[0].c === 4) { cat = 7; name = '四条'; } else if (groups[0].c === 3 && groups[1].c === 2) { cat = 6; name = '葫芦'; }
+      else if (isFlush) { cat = 5; name = '同花'; } else if (isStraight) { cat = 4; name = '顺子'; } else if (groups[0].c === 3) { cat = 3; name = '三条'; }
+      else if (groups[0].c === 2 && groups[1].c === 2) { cat = 2; name = '两对'; } else if (groups[0].c === 2) { cat = 1; name = '一对'; }
+      return { score: cat * 1e7 + (isStraight ? straightHigh : groups.reduce((acc, g) => acc * 15 + g.r, 0)), name };
+    }
+    function evalBest7(cards) {
+      if (cards.length < 5) return { score: 0, name: cards[0].rank === cards[1].rank ? '口袋对子' : '起手高牌' };
+      let best = { score: -1, name: '' };
+      for (let a = 0; a < cards.length - 4; a++) for (let b = a + 1; b < cards.length - 3; b++) for (let c = b + 1; c < cards.length - 2; c++) for (let d = c + 1; d < cards.length - 1; d++) for (let e = d + 1; e < cards.length; e++) {
+        const res = eval5Cards([cards[a], cards[b], cards[c], cards[d], cards[e]]); if (res.score > best.score) best = res;
+      }
+      return best;
+    }
+    function initTexasHand() {
+      playSFX('card'); const deck = createDeck();
+      txState = { deck, youHole: deck.slice(0, 2), aiHole: deck.slice(2, 4), board: deck.slice(4, 9), stage: 0, youBet: 1, aiBet: 2, over: false };
+      document.getElementById('txActions').classList.remove('hidden'); document.getElementById('txFoldRow').classList.remove('hidden'); document.getElementById('txNextRow').classList.add('hidden'); renderTexas();
+    }
+    function txAction(act) {
+      if (txState.over) return; playSFX('click');
+      if (act === 'fold') { txState.over = true; applyDrinkPenalty('you', txState.youBet, '德州弃牌止损'); endTexasUI(); return; }
+      if (act === 'call') txState.youBet = Math.max(txState.youBet, txState.aiBet);
+      else if (act === 'raise5') { txState.youBet = Math.max(txState.youBet, txState.aiBet) + 5; txState.aiBet = txState.youBet; }
+      else if (act === 'raise10') { txState.youBet = Math.max(txState.youBet, txState.aiBet) + 10; txState.aiBet = txState.youBet; }
+      else if (act === 'allin') { const rem = Math.max(10, appState.maxLimit - appState.youDrunk); txState.youBet += rem; txState.aiBet = txState.youBet; txState.stage = 2; resolveTexasShowdown(); return; }
+      if (txState.stage < 2) { txState.stage++; renderTexas(); if (txState.stage === 2) resolveTexasShowdown(); } else resolveTexasShowdown();
+    }
+    function resolveTexasShowdown() {
+      txState.over = true; txState.stage = 2; renderTexas();
+      const youBest = evalBest7([...txState.youHole, ...txState.board]), aiBest = evalBest7([...txState.aiHole, ...txState.board]), pot = txState.youBet + txState.aiBet;
+      applyDrinkPenalty(youBest.score >= aiBest.score ? 'ai' : 'you', pot, `德州摊牌【${youBest.name} vs ${aiBest.name}】`); endTexasUI();
+    }
+    function endTexasUI() { document.getElementById('txActions').classList.add('hidden'); document.getElementById('txFoldRow').classList.add('hidden'); document.getElementById('txNextRow').classList.remove('hidden'); renderTexas(); }
+    function renderTexas() {
+      const stages = ['翻牌前', '翻牌圈 (3张公牌)', '河牌摊牌'];
+      document.getElementById('txStageLabel').textContent = `♠️ 极速德州 · ${stages[txState.stage]}`; document.getElementById('txPotLabel').textContent = `总底池：${txState.youBet + txState.aiBet} 口`;
+      const shownCount = txState.stage === 0 ? 0 : (txState.stage === 1 ? 3 : 5);
+      let bHTML = ''; for (let i = 0; i < 5; i++) bHTML += renderCardHTML(txState.board[i], i >= shownCount);
+      document.getElementById('txBoardCards').innerHTML = bHTML; document.getElementById('txYouCards').innerHTML = txState.youHole.map(c => renderCardHTML(c)).join('');
+      document.getElementById('txAiCards').innerHTML = txState.aiHole.map(c => renderCardHTML(c, !txState.over)).join('');
+      document.getElementById('txYouRankText').textContent = evalBest7([...txState.youHole, ...txState.board.slice(0, shownCount)]).name;
+      document.getElementById('txAiRankText').textContent = txState.over ? evalBest7([...txState.aiHole, ...txState.board]).name : '暗牌博弈中...';
+    }
+  </script>
+</body>
+</html>
